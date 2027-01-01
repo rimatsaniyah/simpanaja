@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SimpanAja</title>
-<meta name="description" content="Simpan video YouTube, Shorts, Reels, dan TikTok jadi MP4. Tanpa iklan, tanpa ribet.">
+<meta name="description" content="Simpan video Instagram Reels dan TikTok jadi MP4. Tanpa iklan, tanpa ribet.">
 <meta name="theme-color" content="#F7F7F5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SimpanAja">
@@ -525,7 +525,7 @@
       <div class="card">
         <h2>🔗 Cara menyalin link</h2>
         <ol class="guide">
-          <li><span class="num">1</span><div><p>Buka videonya di YouTube, Instagram, atau TikTok.</p></div></li>
+          <li><span class="num">1</span><div><p>Buka videonya di Instagram atau TikTok.</p></div></li>
           <li><span class="num">2</span><div><p>Ketuk <b>Bagikan</b>, lalu pilih <b>Salin Link</b>.</p></div></li>
           <li><span class="num">3</span><div><p>Kembali ke sini, ketuk <b>📋 Tempel Link</b>, lalu <b>⬇️ Simpan Video</b>.</p></div></li>
         </ol>
@@ -614,6 +614,10 @@
 // Pengguna tidak perlu akun, kunci, atau pengaturan apa pun.
 // Contoh: "https://simpanaja.onrender.com"
 const API_BASE_URL = "https://simpanaja.onrender.com";
+
+// YouTube menolak server sewaan (Render), jadi disembunyikan dulu.
+// Ubah ke true bila server sudah berjalan di internet rumah.
+const YOUTUBE_ENABLED = false;
 
 const STORAGE_KEY = "simpanaja";
 const SCHEMA_VERSION = 1;
@@ -876,7 +880,7 @@ async function pasteInto(input, say) {
     return;
   }
   setUrl(link);
-  say(detectPlatform(link) ? "Link sudah ditempel 👍 Sekarang ketuk Simpan Video." : "Link ditempel, tapi sepertinya bukan link video yang didukung 🤔");
+  say(linkProblem(link) || "Link sudah ditempel 👍 Sekarang ketuk Simpan Video.");
 }
 
 function sheetSay(message) {
@@ -889,7 +893,9 @@ function linkProblem(raw) {
   if (!raw.trim()) return "Tempel link videonya dulu ya 😊";
   const link = extractUrl(raw);
   if (!link) return "Ini belum seperti link. Coba salin ulang dari aplikasinya ya 🙏";
-  if (!detectPlatform(link)) return "Pakai link satu video dari YouTube, Instagram, atau TikTok ya 🙏";
+  const platform = detectPlatform(link);
+  if (!YOUTUBE_ENABLED && (platform === "youtube" || platform === "shorts")) return "Video YouTube belum bisa disimpan. Pakai link Instagram atau TikTok ya 🙏";
+  if (!platform) return `Pakai link satu video dari ${YOUTUBE_ENABLED ? "YouTube, " : ""}Instagram atau TikTok ya 🙏`;
   return "";
 }
 
@@ -1255,6 +1261,7 @@ async function importBackup(file) {
    ========================================================================== */
 const store = loadStore();
 buildChoices();
+for (const badge of $("badges").children) badge.hidden = !YOUTUBE_ENABLED && ["youtube", "shorts"].includes(badge.dataset.platform);
 applySettings();
 setChoice("quality", store.settings.defaultQuality);
 
@@ -1339,7 +1346,7 @@ const sharedLink = ["url", "text", "title"].map((key) => extractUrl(shared.get(k
 if (location.search) history.replaceState(null, "", location.pathname + location.hash);
 showView();
 setUrl(sharedLink || "");
-if (sharedLink) toast("Link sudah masuk 👍 Ketuk Simpan Video ya.");
+if (sharedLink) toast(linkProblem(sharedLink) || "Link sudah masuk 👍 Ketuk Simpan Video ya.");
 
 // Bangunkan server sejak aplikasi dibuka, supaya siap saat tombol Simpan ditekan.
 if (API_BASE_URL) checkServer().catch(() => {});

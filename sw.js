@@ -6,7 +6,7 @@
  *
  * Naikkan VERSION setiap kali ikon, font, atau manifest berubah.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `simpanaja-${VERSION}`;
 const SHELL = [
   "./",
