@@ -1,0 +1,8 @@
+fastapi>=0.170,<1.0
+uvicorn[standard]>=0.58,<1.0
+
+# Inti pengunduh. Naikkan angka versi ini bila unduhan mulai gagal (lihat README).
+#   default   : pustaka pendukung + yt-dlp-ejs (wajib untuk YouTube)
+#   deno      : runtime JavaScript yang dibutuhkan yt-dlp untuk YouTube
+#   curl-cffi : membantu TikTok yang sering menolak klien biasa
+yt-dlp[default,deno,curl-cffi]>=2026.12.12
