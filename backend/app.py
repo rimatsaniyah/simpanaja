@@ -181,9 +181,32 @@ def resolve_instagram_share(ydl: yt_dlp.YoutubeDL, url: str) -> str:
     return target
 
 
-def explain(error: Exception) -> JobError:
+class YtdlpLog:
+    """Catat peringatan yt-dlp: alasan penolakan (429, 403, ...) hanya muncul di sana."""
+
+    def __init__(self) -> None:
+        self.warnings: list[str] = []
+
+    def debug(self, message: str) -> None:
+        pass
+
+    def warning(self, message: str) -> None:
+        self.warnings.append(message)
+        log.warning("yt-dlp: %s", message)
+
+    def error(self, message: str) -> None:
+        pass  # sudah dicatat oleh endpoint
+
+
+def explain(error: Exception, warnings: list[str]) -> JobError:
     """Terjemahkan error teknis yt-dlp menjadi kalimat yang mudah dipahami."""
     text = str(error).lower()
+
+    if "[youtube]" in text:
+        reasons = " ".join([text, *warnings]).lower()
+        blocked = ("not a bot", "error 429", "error 403", "too many requests", "ip is likely being blocked")
+        if any(word in reasons for word in blocked):
+            return JobError("YouTube sedang menolak server ini 😔 Link TikTok dan Instagram tetap bisa dipakai ya.", 503)
 
     def has(*words: str) -> bool:
         return any(word in text for word in words)
@@ -221,7 +244,7 @@ def sweep_stale_dirs() -> None:
             pass  # sudah dihapus oleh proses lain
 
 
-def fetch_video(url: str, quality: str, job_dir: Path) -> tuple[Path, str]:
+def fetch_video(url: str, quality: str, job_dir: Path, logger: YtdlpLog) -> tuple[Path, str]:
     """Unduh satu video ke job_dir. Mengembalikan (path MP4, judul)."""
     deadline = time.monotonic() + JOB_TIMEOUT_SEC
     max_bytes = MAX_FILESIZE_MB * 1024 * 1024
@@ -258,7 +281,7 @@ def fetch_video(url: str, quality: str, job_dir: Path) -> tuple[Path, str]:
         "cachedir": False,
         "quiet": True,
         "noprogress": True,
-        "no_warnings": True,
+        "logger": logger,
         "color": "never",
     }
     if COOKIES_FILE and Path(COOKIES_FILE).is_file():
@@ -300,6 +323,7 @@ def download(
 ) -> FileResponse:
     sweep_stale_dirs()
     job_dir: Path | None = None
+    logger = YtdlpLog()
     try:
         url = check_url(body.url)
         check_quota(client_ip(request))
@@ -308,7 +332,7 @@ def download(
         try:
             WORK_ROOT.mkdir(parents=True, exist_ok=True)
             job_dir = Path(tempfile.mkdtemp(dir=WORK_ROOT))
-            video, title = fetch_video(url, body.quality, job_dir)
+            video, title = fetch_video(url, body.quality, job_dir, logger)
         finally:
             slots.release()
     except Exception as error:
@@ -316,7 +340,7 @@ def download(
             remove_dir(job_dir)
         if not isinstance(error, JobError):
             log.warning("Unduhan gagal: %s", error)
-            error = explain(error)
+            error = explain(error, logger.warnings)
         raise HTTPException(error.status, error.message) from None
 
     # Folder sementara dihapus setelah file selesai terkirim.
