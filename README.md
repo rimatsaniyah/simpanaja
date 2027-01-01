@@ -1,6 +1,6 @@
 # 📥 SimpanAja
 
-Aplikasi web (PWA) sederhana untuk menyimpan video **YouTube, Shorts, Instagram Reels, dan TikTok** menjadi MP4. Dibuat supaya orang tua bisa memakainya sendiri: tombol besar, bahasa Indonesia, tanpa iklan, tanpa pop-up.
+Aplikasi web (PWA) sederhana untuk menyimpan video **YouTube, Shorts, Instagram Reels, dan TikTok** menjadi MP4. YouTube dan Shorts sementara disembunyikan (`YOUTUBE_ENABLED` di `index.html`) karena YouTube menolak server sewaan. Dibuat supaya orang tua bisa memakainya sendiri: tombol besar, bahasa Indonesia, tanpa iklan, tanpa pop-up.
 
 Ada dua bagian yang perlu dipasang:
 
