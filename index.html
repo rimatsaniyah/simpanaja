@@ -158,8 +158,8 @@
     color: #FFF;
     font-weight: 700;
   }
-  .profile { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 7px; min-width: 0; }
-  .profile span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 8em; }
+  .profile { display: flex; align-items: center; gap: 10px; padding: 6px; min-width: 0; }
+  .profile span:last-child { padding-right: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 8em; }
   .avatar {
     flex: none;
     display: grid;
@@ -417,14 +417,14 @@
     <svg class="waves" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-20 -16C-10 -14 22 -4 43 -3C64 -2 85 -6 106 -10C127 -13 148 -21 169 -24C190 -27 210 -28 231 -27C252 -27 273 -23 294 -22C315 -22 336 -23 357 -25C378 -27 410 -33 420 -35M-20 11C-10 13 22 24 43 26C64 27 85 24 106 20C127 16 148 6 169 2C190 -2 210 -5 231 -6C252 -6 273 -2 294 -1C315 0 336 2 357 2C378 1 410 -4 420 -5M-20 37C-10 40 22 51 43 53C64 55 85 53 106 49C127 45 148 34 169 28C190 23 210 17 231 16C252 14 273 18 294 20C315 22 336 27 357 28C378 29 410 26 420 26M-20 64C-10 66 22 77 43 79C64 81 85 80 106 76C127 72 148 61 169 55C190 48 210 40 231 38C252 36 273 39 294 42C315 44 336 51 357 54C378 56 410 57 420 57M-20 91C-10 93 22 102 43 103C64 105 85 105 106 101C127 98 148 87 169 80C190 74 210 64 231 61C252 58 273 60 294 64C315 67 336 76 357 80C378 84 410 88 420 89M-20 118C-10 120 22 125 43 127C64 128 85 129 106 125C127 122 148 112 169 106C190 99 210 89 231 85C252 82 273 83 294 87C315 90 336 100 357 106C378 112 410 119 420 121M-20 145C-10 146 22 148 43 149C64 149 85 150 106 147C127 144 148 137 169 131C190 125 210 114 231 111C252 108 273 108 294 111C315 115 336 126 357 133C378 140 410 149 420 152M-20 173C-10 172 22 171 43 170C64 169 85 170 106 168C127 166 148 160 169 155C190 150 210 141 231 138C252 135 273 134 294 138C315 141 336 153 357 160C378 168 410 179 420 183M-20 200C-10 198 22 192 43 190C64 188 85 189 106 188C127 186 148 183 169 179C190 176 210 168 231 166C252 164 273 163 294 166C315 170 336 180 357 188C378 196 410 209 420 213M-20 226C-10 224 22 214 43 210C64 207 85 208 106 206C127 205 148 205 169 204C190 202 210 197 231 196C252 195 273 193 294 197C315 200 336 209 357 217C378 224 410 238 420 242M-20 252C-10 249 22 235 43 231C64 226 85 226 106 225C127 224 148 227 169 228C190 228 210 226 231 227C252 227 273 226 294 229C315 232 336 239 357 246C378 253 410 266 420 270"/></svg>
     <div class="hero-bar">
       <button class="profile" id="profileBtn" type="button">
-        <span class="avatar" id="avatar" aria-hidden="true">A</span>
-        <span class="sr-only">Buka pengaturan untuk</span>
-        <span id="profileName">Ayah</span>
+        <span class="avatar" id="avatar" aria-hidden="true">😊</span>
+        <span class="sr-only">Buka pengaturan</span>
+        <span id="profileName" hidden></span>
       </button>
       <button class="theme-toggle" id="themeBtn" type="button" aria-label="Ganti ke mode gelap">🌙</button>
     </div>
     <div class="hero-text">
-      <p class="greeting" id="greeting">Halo, Ayah 👋</p>
+      <p class="greeting" id="greeting">Halo 👋</p>
       <h1 id="viewTitle" tabindex="-1">SimpanAja</h1>
       <p class="tagline" id="tagline">Simpan video ke HP, tanpa iklan.</p>
     </div>
@@ -552,7 +552,7 @@
       <div class="card">
         <div class="field">
           <label for="name">😊 Nama panggilan</label>
-          <input class="input" id="name" type="text" maxlength="24" autocomplete="off" placeholder="Ayah">
+          <input class="input" id="name" type="text" maxlength="24" autocomplete="off" placeholder="Boleh dikosongkan">
         </div>
         <fieldset><legend>🔠 Ukuran huruf</legend>
           <div class="choices" data-choices="fontScale"></div></fieldset>
@@ -620,7 +620,7 @@ const API_BASE_URL = "https://simpanaja.onrender.com";
 const YOUTUBE_ENABLED = false;
 
 const STORAGE_KEY = "simpanaja";
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const HISTORY_LIMIT = 200;
 
 const PLATFORMS = {
@@ -640,7 +640,7 @@ const CHOICES = {
 };
 
 const DEFAULT_SETTINGS = {
-  name: "Ayah",
+  name: "", // kosong: sapaan umum "Halo 👋"
   defaultQuality: "auto",
   fontScale: "normal",
   theme: "system",
@@ -680,10 +680,17 @@ function cleanHistory(raw) {
     .slice(0, HISTORY_LIMIT);
 }
 
+/** Ubah data dari versi lama. Bila bentuk data berubah, naikkan SCHEMA_VERSION dan tambahkan di sini. */
+function migrate(raw) {
+  // v1 memakai "Ayah" sebagai nama bawaan; sejak v2 nama bawaan kosong.
+  if (raw?.settings && !(raw.schemaVersion >= 2) && raw.settings.name === "Ayah") raw.settings.name = "";
+  return raw;
+}
+
 function loadStore() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { /* data rusak: mulai baru */ }
-  // Bila bentuk data berubah kelak, naikkan SCHEMA_VERSION dan ubah data lama di sini.
+  raw = migrate(raw);
   return { schemaVersion: SCHEMA_VERSION, settings: cleanSettings(raw?.settings), history: cleanHistory(raw?.history) };
 }
 
@@ -796,9 +803,10 @@ function applySettings() {
   $("themeBtn").textContent = dark ? "☀️" : "🌙";
   $("themeBtn").setAttribute("aria-label", dark ? "Ganti ke mode terang" : "Ganti ke mode gelap");
 
-  $("greeting").textContent = `Halo, ${name} 👋`;
+  $("greeting").textContent = name ? `Halo, ${name} 👋` : "Halo 👋";
   $("profileName").textContent = name;
-  $("avatar").textContent = [...name][0].toUpperCase();
+  $("profileName").hidden = !name;
+  $("avatar").textContent = name ? [...name][0].toUpperCase() : "😊";
   $("setupCard").hidden = Boolean(API_BASE_URL);
 
   setChoice("theme", theme);
@@ -1040,7 +1048,7 @@ function showReady(title) {
     text: title,
     hint: viaShare ? "Ketuk tombol di bawah, lalu pilih “Simpan Video”." : "Cek di Galeri atau folder Download ya.",
     main: viaShare ? { label: "📥 Simpan ke HP", run: share } : { label: "📥 Simpan Lagi ke HP", run: download },
-    alt: !viaShare && canShareFile(file) ? { label: "💬 Bagikan ke Keluarga", run: share } : undefined,
+    alt: !viaShare && canShareFile(file) ? { label: "💬 Bagikan", run: share } : undefined,
   });
   // Android & komputer: langsung masuk folder Download. iPhone perlu satu ketukan dulu.
   if (!viaShare) download();
@@ -1245,6 +1253,7 @@ async function importBackup(file) {
   if (data?.app !== "SimpanAja" || !data.settings || !Array.isArray(data.history)) return toast("Ini bukan file cadangan SimpanAja 🤔");
   if (!(data.schemaVersion <= SCHEMA_VERSION)) return toast("Cadangan ini dari versi yang lebih baru. Perbarui aplikasinya dulu ya 🙏");
 
+  migrate(data);
   const known = new Set(store.history.map((item) => item.id));
   store.settings = cleanSettings(data.settings);
   // Riwayat digabung, jadi tidak ada yang hilang.
@@ -1325,7 +1334,7 @@ $("installBtn").onclick = () => { installPrompt?.prompt(); installPrompt = null;
 addEventListener("appinstalled", () => { $("installBtn").hidden = true; toast("SimpanAja sudah terpasang 🎉"); });
 
 // Pengaturan
-$("name").onchange = () => { changeSetting("name", $("name").value.trim() || DEFAULT_SETTINGS.name); $("name").value = store.settings.name; };
+$("name").onchange = () => { changeSetting("name", $("name").value.trim()); $("name").value = store.settings.name; };
 $("view-pengaturan").addEventListener("change", (event) => {
   const { name, value, type } = event.target;
   if (type !== "radio") return;

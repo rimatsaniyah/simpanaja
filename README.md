@@ -1,6 +1,6 @@
 # 📥 SimpanAja
 
-Aplikasi web (PWA) sederhana untuk menyimpan video **YouTube, Shorts, Instagram Reels, dan TikTok** menjadi MP4. YouTube dan Shorts sementara disembunyikan (`YOUTUBE_ENABLED` di `index.html`) karena YouTube menolak server sewaan. Dibuat supaya orang tua bisa memakainya sendiri: tombol besar, bahasa Indonesia, tanpa iklan, tanpa pop-up.
+Aplikasi web (PWA) sederhana untuk menyimpan video **YouTube, Shorts, Instagram Reels, dan TikTok** menjadi MP4. YouTube dan Shorts sementara disembunyikan (`YOUTUBE_ENABLED` di `index.html`) karena YouTube menolak server sewaan. Dibuat supaya semua orang, termasuk orang tua, bisa memakainya sendiri: tombol besar, bahasa Indonesia, tanpa iklan, tanpa pop-up.
 
 Ada dua bagian yang perlu dipasang:
 
@@ -69,13 +69,13 @@ Bila memakai Nginx, naikkan `proxy_read_timeout` menjadi `900s`. Server baru men
 
 Bila ikon, font, atau manifest diubah, naikkan `VERSION` di `sw.js`.
 
-## 3. Siapkan di HP orang tua (sekali saja)
+## 3. Pasang di HP (sekali saja)
 
-1. Buka alamat aplikasi di HP-nya: **Chrome** untuk Android, **Safari** untuk iPhone.
+1. Buka alamat aplikasi di HP: **Chrome** untuk Android, **Safari** untuk iPhone.
 2. Pasang di layar utama:
    - **Android:** titik tiga ⋮ → **Tambahkan ke Layar Utama** → **Instal**.
    - **iPhone:** tombol Bagikan → **Tambahkan ke Layar Utama** → **Tambah**.
-3. Buka SimpanAja dari ikon di layar utama, atur nama panggilan dan ukuran huruf, lalu coba satu video bersama-sama.
+3. Buka SimpanAja dari ikon di layar utama, atur nama panggilan dan ukuran huruf bila perlu.
 
 Cara pakai sehari-hari: **Salin Link** di aplikasi video → **📋 Tempel Link** → **⬇️ Simpan Video**. Di Android bisa lebih singkat: ketuk **Bagikan** di videonya, lalu pilih **SimpanAja**.
 
