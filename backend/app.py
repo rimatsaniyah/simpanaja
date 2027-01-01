@@ -1,23 +1,24 @@
 """
 Backend SimpanAja: FastAPI + yt-dlp + ffmpeg.
 
+Terbuka untuk umum tanpa akun; dijaga dengan batas unduhan per alamat IP.
+
 Endpoint:
-  GET  /health    cek server, ffmpeg, dan kunci akses
+  GET  /health    cek server dan ffmpeg
   POST /download  {"url": "...", "quality": "auto" | "720" | "480"} -> file MP4
 
 Variabel lingkungan (semuanya opsional):
-  ACCESS_KEY        kunci rahasia; bila diisi, klien wajib mengirim header X-Access-Key
   ALLOWED_ORIGINS   daftar origin frontend, dipisah koma
   MAX_FILESIZE_MB   batas ukuran unduhan (bawaan 500)
   MAX_DURATION_MIN  batas durasi video (bawaan 60)
   JOB_TIMEOUT_SEC   batas waktu unduhan per video (bawaan 600)
   MAX_CONCURRENT    jumlah unduhan bersamaan (bawaan 2)
+  MAX_PER_HOUR      batas unduhan per alamat IP per jam (bawaan 30)
   COOKIES_FILE      path cookies.txt (format Netscape) untuk video yang butuh login
 """
 
 from __future__ import annotations
 
-import hmac
 import logging
 import os
 import re
@@ -25,12 +26,13 @@ import shutil
 import tempfile
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import Literal
-from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import yt_dlp
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -41,7 +43,6 @@ log = logging.getLogger("simpanaja")
 # --------------------------------------------------------------------------
 # Konfigurasi
 # --------------------------------------------------------------------------
-ACCESS_KEY = os.getenv("ACCESS_KEY", "").strip()
 ALLOWED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -54,6 +55,7 @@ MAX_FILESIZE_MB = int(os.getenv("MAX_FILESIZE_MB", "500"))
 MAX_DURATION_MIN = int(os.getenv("MAX_DURATION_MIN", "60"))
 JOB_TIMEOUT_SEC = int(os.getenv("JOB_TIMEOUT_SEC", "600"))
 MAX_CONCURRENT = int(os.getenv("MAX_CONCURRENT", "2"))
+MAX_PER_HOUR = int(os.getenv("MAX_PER_HOUR", "30"))
 COOKIES_FILE = os.getenv("COOKIES_FILE", "").strip()
 
 # Setiap unduhan memakai sub-folder sendiri di sini, lalu dihapus.
@@ -80,7 +82,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Access-Key"],
+    allow_headers=["Content-Type"],
     expose_headers=["Content-Disposition", "Content-Length", "X-Video-Title"],
     max_age=3600,
 )
@@ -103,11 +105,32 @@ class JobError(Exception):
 # --------------------------------------------------------------------------
 # Pemeriksaan
 # --------------------------------------------------------------------------
-def key_is_valid(sent: str | None) -> bool:
-    if not ACCESS_KEY:
-        return True
-    # Klien mengirim kunci dalam bentuk URL-encoded karena header hanya boleh ASCII.
-    return hmac.compare_digest(unquote(sent or "").encode(), ACCESS_KEY.encode())
+recent: dict[str, deque[float]] = {}  # alamat IP -> waktu unduhan dalam satu jam terakhir
+recent_lock = threading.Lock()
+
+
+def client_ip(request: Request) -> str:
+    """IP pengunjung. Hosting menaruhnya di awal X-Forwarded-For.
+
+    Header ini bisa dipalsukan, jadi hanya dipakai untuk membagi jatah secara adil;
+    beban server tetap dibatasi oleh MAX_CONCURRENT.
+    """
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return forwarded[:64] or (request.client.host if request.client else "?")
+
+
+def check_quota(ip: str) -> None:
+    now = time.monotonic()
+    with recent_lock:
+        for key, times in list(recent.items()):
+            while times and times[0] < now - 3600:
+                times.popleft()
+            if not times:
+                del recent[key]
+        times = recent.setdefault(ip, deque())
+        if len(times) >= MAX_PER_HOUR:
+            raise JobError("Sudah banyak video yang disimpan. Istirahat dulu, coba lagi satu jam lagi ya ☕", 429)
+        times.append(now)
 
 
 def check_url(raw: str) -> str:
@@ -259,12 +282,11 @@ def fetch_video(url: str, quality: str, job_dir: Path) -> tuple[Path, str]:
 # Endpoint
 # --------------------------------------------------------------------------
 @app.get("/health")
-def health(x_access_key: str | None = Header(default=None)) -> dict:
+def health() -> dict:
     return {
         "status": "ok",
         "ffmpeg": shutil.which("ffmpeg") is not None,
         "yt_dlp": yt_dlp.version.__version__,
-        "key_valid": key_is_valid(x_access_key),
     }
 
 
@@ -273,16 +295,14 @@ def health(x_access_key: str | None = Header(default=None)) -> dict:
 @app.post("/download")
 def download(
     body: DownloadRequest,
+    request: Request,
     background: BackgroundTasks,
-    x_access_key: str | None = Header(default=None),
 ) -> FileResponse:
-    if not key_is_valid(x_access_key):
-        raise HTTPException(401, "Kunci akses belum benar. Periksa di menu Pengaturan ya 🔑")
-
     sweep_stale_dirs()
     job_dir: Path | None = None
     try:
         url = check_url(body.url)
+        check_quota(client_ip(request))
         if not slots.acquire(timeout=30):
             raise JobError("Server sedang ramai. Coba lagi sebentar lagi ya 🙏", 503)
         try:

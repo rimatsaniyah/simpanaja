@@ -1,0 +1,18 @@
+# Resep pemasangan otomatis di Render (paket gratis).
+services:
+  - type: web
+    name: simpanaja
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      # Paket gratis kecil, jadi batasnya dibuat lebih ringan.
+      - key: MAX_FILESIZE_MB
+        value: "200"
+      - key: MAX_DURATION_MIN
+        value: "30"
+      - key: MAX_CONCURRENT
+        value: "1"
