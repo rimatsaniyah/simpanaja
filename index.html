@@ -307,7 +307,6 @@
   summary::after { content: ""; flex: none; width: 10px; height: 10px; margin-right: 5px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); transition: transform .2s; }
   details[open] > summary::after { transform: rotate(225deg); }
   details > :not(summary) { padding-bottom: 14px; }
-  details .stack { display: grid; gap: 14px; padding-top: 6px; }
 
   /* ---------- Navigasi bawah ---------- */
   .nav {
@@ -324,6 +323,11 @@
     border: 1px solid var(--line);
     border-bottom: 0;
     border-radius: 26px 26px 0 0;
+    box-shadow: 0 48px 0 var(--card); /* tutup celah di area garis gestur HP */
+  }
+  /* Layar lebar (tablet, HP lipat): menu melayang utuh, tidak terpotong di bawah */
+  @media (min-width: 560px) {
+    .nav { box-shadow: none; bottom: calc(14px + env(safe-area-inset-bottom)); padding-bottom: 6px; border-bottom: 1px solid var(--line); border-radius: 30px; }
   }
   .nav div { display: flex; }
   .nav a {
@@ -430,9 +434,8 @@
     <!-- ===== Beranda ===== -->
     <section class="view" id="view-beranda">
       <div class="card" id="setupCard" hidden>
-        <h2>🔌 Satu langkah lagi</h2>
-        <p>Aplikasi ini belum tersambung ke server. Minta bantuan anak atau keluarga untuk mengisinya ya.</p>
-        <button class="btn wide" type="button" data-open-server>⚙️ Buka Pengaturan</button>
+        <h2>🛠️ Sedang disiapkan</h2>
+        <p>Layanan simpan video belum aktif. Coba buka lagi nanti ya 🙏</p>
       </div>
 
       <form class="card" id="form" novalidate>
@@ -561,31 +564,10 @@
 
       <div class="card">
         <h2>💾 Cadangan riwayat</h2>
-        <p class="muted">Simpan salinan riwayat dan pengaturan, misalnya saat ganti HP. Kunci akses tidak ikut disimpan.</p>
+        <p class="muted">Simpan salinan riwayat dan pengaturan, misalnya saat ganti HP.</p>
         <button class="btn wide" id="exportBtn" type="button">📤 Buat Cadangan</button>
         <button class="btn wide" id="importBtn" type="button">📥 Pulihkan Cadangan</button>
         <input id="importFile" type="file" accept="application/json,.json" hidden>
-      </div>
-
-      <div class="card">
-        <details id="serverBox"><summary>🔧 Sambungan server</summary>
-          <form class="stack" id="serverForm" novalidate>
-            <p class="muted">Bagian ini untuk yang memasang aplikasi. Kalau semuanya lancar, tidak perlu diubah.</p>
-            <div class="field">
-              <label for="apiBaseUrl">Alamat server (API_BASE_URL)</label>
-              <input class="input" id="apiBaseUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://contoh.up.railway.app">
-            </div>
-            <div class="field">
-              <label for="accessKey">Kunci akses (ACCESS_KEY)</label>
-              <div class="url-row">
-                <input class="input" id="accessKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Kosongkan bila tidak ada">
-                <button class="btn" id="showKeyBtn" type="button" aria-pressed="false">👀 Lihat</button>
-              </div>
-            </div>
-            <button class="btn primary wide" id="testBtn" type="submit">✅ Simpan &amp; Tes Sambungan</button>
-            <p id="serverResult" role="status" hidden></p>
-          </form>
-        </details>
       </div>
     </section>
   </main>
@@ -628,10 +610,10 @@
 /* ==========================================================================
    Konfigurasi
    ========================================================================== */
-// Isi dengan alamat backend supaya orang tua tidak perlu mengetik apa pun.
-// Contoh: "https://simpanaja-production.up.railway.app"
-// JANGAN menulis ACCESS_KEY di file ini: isinya bisa dibaca siapa saja.
-const DEFAULT_API_BASE_URL = "";
+// Alamat server pengolah video, diisi SEKALI oleh pemilik aplikasi.
+// Pengguna tidak perlu akun, kunci, atau pengaturan apa pun.
+// Contoh: "https://simpanaja.onrender.com"
+const API_BASE_URL = "";
 
 const STORAGE_KEY = "simpanaja";
 const SCHEMA_VERSION = 1;
@@ -655,8 +637,6 @@ const CHOICES = {
 
 const DEFAULT_SETTINGS = {
   name: "Ayah",
-  apiBaseUrl: "",
-  accessKey: "",
   defaultQuality: "auto",
   fontScale: "normal",
   theme: "system",
@@ -673,8 +653,6 @@ function cleanSettings(raw) {
   const out = { ...DEFAULT_SETTINGS };
   if (!raw || typeof raw !== "object") return out;
   if (typeof raw.name === "string" && raw.name.trim()) out.name = raw.name.trim().slice(0, 24);
-  if (typeof raw.apiBaseUrl === "string" && !serverUrlProblem(raw.apiBaseUrl)) out.apiBaseUrl = raw.apiBaseUrl;
-  if (typeof raw.accessKey === "string") out.accessKey = raw.accessKey;
   for (const key of ["defaultQuality", "fontScale", "theme"]) {
     if (CHOICES[key].has(raw[key])) out[key] = raw[key];
   }
@@ -817,7 +795,7 @@ function applySettings() {
   $("greeting").textContent = `Halo, ${name} 👋`;
   $("profileName").textContent = name;
   $("avatar").textContent = [...name][0].toUpperCase();
-  $("setupCard").hidden = Boolean(apiBase());
+  $("setupCard").hidden = Boolean(API_BASE_URL);
 
   setChoice("theme", theme);
   setChoice("fontScale", fontScale);
@@ -852,20 +830,13 @@ function showView() {
   $("viewTitle").textContent = title;
   $("tagline").textContent = tagline;
   if (name === "riwayat") { selectedDay = null; renderHistory(); }
-  if (name === "pengaturan") fillServerForm();
+  if (name === "pengaturan") $("name").value = store.settings.name;
   scrollTo(0, 0);
 }
 
 function goTo(name) {
   if (location.hash.slice(1) === name) showView();
   else location.hash = name;
-}
-
-function openServerSettings() {
-  $("serverBox").open = true;
-  goTo("pengaturan");
-  // Tunggu hashchange selesai agar posisi gulir tidak kembali ke atas.
-  setTimeout(() => $("serverBox").scrollIntoView({ block: "center" }), 60);
 }
 
 /* ==========================================================================
@@ -926,35 +897,17 @@ function linkProblem(raw) {
    Server API
    ========================================================================== */
 /** Error dengan pesan yang siap dibaca pengguna. */
-class FriendlyError extends Error {
-  constructor(message, { settings = false } = {}) {
-    super(message);
-    this.settings = settings; // true: tawarkan tombol ke Pengaturan
-  }
-}
+class FriendlyError extends Error {}
 
-function serverUrlProblem(value) {
-  if (!value) return "";
-  let url;
-  try { url = new URL(value); } catch { return "Alamat server belum benar. Contoh: https://contoh.up.railway.app"; }
-  const local = ["localhost", "127.0.0.1"].includes(url.hostname);
-  if (url.protocol === "https:" || (url.protocol === "http:" && (local || location.protocol === "http:"))) return "";
-  return "Alamat server harus diawali https://";
-}
-
-const apiBase = () => (store.settings.apiBaseUrl || DEFAULT_API_BASE_URL).trim().replace(/\/+$/, "");
-const apiHeaders = () => (store.settings.accessKey ? { "X-Access-Key": encodeURIComponent(store.settings.accessKey) } : {});
-
-/** Pastikan server hidup, lengkap, dan kunci aksesnya cocok. */
+/** Pastikan server hidup dan lengkap. */
 async function checkServer(signal) {
   const request = new AbortController();
   const stop = () => request.abort();
-  const timer = setTimeout(stop, 60000); // server gratisan kadang perlu waktu untuk bangun
+  const timer = setTimeout(stop, 90000); // server gratis tertidur bila lama tidak dipakai
   signal?.addEventListener("abort", stop);
   let info;
   try {
-    const response = await fetch(`${apiBase()}/health`, {
-      headers: apiHeaders(),
+    const response = await fetch(`${API_BASE_URL}/health`, {
       cache: "no-store",
       signal: request.signal,
     });
@@ -962,25 +915,22 @@ async function checkServer(signal) {
   } catch (error) {
     if (signal?.aborted) throw error;
     throw navigator.onLine
-      ? new FriendlyError("Server belum bisa dihubungi. Coba lagi sebentar lagi ya 🙏", { settings: true })
+      ? new FriendlyError("Server belum bisa dihubungi. Coba lagi sebentar lagi ya 🙏")
       : new FriendlyError("HP sedang tidak tersambung internet. Cek Wi-Fi atau paket datanya ya 📶");
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", stop);
   }
-  if (info?.status !== "ok") throw new FriendlyError("Alamat server sepertinya salah. Periksa di Pengaturan ya 🔧", { settings: true });
-  if (!info.key_valid) throw new FriendlyError("Kunci akses belum benar. Periksa di Pengaturan ya 🔑", { settings: true });
-  if (!info.ffmpeg) throw new FriendlyError("Server belum lengkap: ffmpeg belum terpasang 🔧", { settings: true });
-  return info;
+  if (info?.status !== "ok" || !info.ffmpeg) throw new FriendlyError("Server sedang bermasalah. Coba lagi nanti ya 🙏");
 }
 
 /** Minta MP4 ke server. onReceive(byte diterima, total) dipanggil selama file dikirim. */
 async function requestVideo(url, quality, signal, onReceive) {
   let response;
   try {
-    response = await fetch(`${apiBase()}/download`, {
+    response = await fetch(`${API_BASE_URL}/download`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...apiHeaders() },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url, quality }),
       signal,
     });
@@ -990,12 +940,10 @@ async function requestVideo(url, quality, signal, onReceive) {
   }
   if (!response.ok) {
     const detail = await response.json().then((data) => data.detail, () => "");
-    throw new FriendlyError(typeof detail === "string" && detail ? detail : "Server sedang bermasalah. Coba lagi nanti ya 🙏", {
-      settings: response.status === 401,
-    });
+    throw new FriendlyError(typeof detail === "string" && detail ? detail : "Server sedang bermasalah. Coba lagi nanti ya 🙏");
   }
   if (!response.headers.get("Content-Type")?.startsWith("video/")) {
-    throw new FriendlyError("Server tidak mengirim video. Periksa alamatnya di Pengaturan ya 🔧", { settings: true });
+    throw new FriendlyError("Server sedang bermasalah. Coba lagi nanti ya 🙏");
   }
 
   let title = "Video";
@@ -1096,7 +1044,7 @@ async function startJob(rawUrl, quality) {
   if (job) return toast("Masih menyimpan video sebelumnya, tunggu ya ☕");
   const problem = linkProblem(rawUrl);
   if (problem) return toast(problem);
-  if (!apiBase()) return toast("Aplikasi belum tersambung ke server 🔌", { label: "Atur", run: openServerSettings });
+  if (!API_BASE_URL) return toast("Layanan simpan video belum aktif. Coba lagi nanti ya 🙏");
 
   const url = extractUrl(rawUrl);
   setUrl(url);
@@ -1155,7 +1103,6 @@ async function startJob(rawUrl, quality) {
         text: error instanceof FriendlyError ? error.message : "Ada yang tidak beres. Coba lagi ya 🙏",
         error: true,
         main: { label: "🔄 Coba Lagi", run: () => startJob(url, quality) },
-        alt: error.settings ? { label: "⚙️ Buka Pengaturan", run: openServerSettings } : undefined,
       });
     }
   } finally {
@@ -1271,46 +1218,10 @@ function historyItem(item) {
 }
 
 /* ==========================================================================
-   Pengaturan: server & cadangan
+   Cadangan
    ========================================================================== */
-function fillServerForm() {
-  $("name").value = store.settings.name;
-  $("apiBaseUrl").value = apiBase();
-  $("accessKey").value = store.settings.accessKey;
-  $("serverResult").hidden = true;
-  if (!apiBase()) $("serverBox").open = true;
-}
-
-async function saveServer(event) {
-  event.preventDefault();
-  const say = (message, error) => {
-    $("serverResult").textContent = message;
-    $("serverResult").className = error ? "error-text" : "";
-    $("serverResult").hidden = false;
-  };
-  const address = $("apiBaseUrl").value.trim().replace(/\/+$/, "");
-  const problem = address ? serverUrlProblem(address) : "Isi alamat servernya dulu ya 🙏";
-  if (problem) return say(problem, true);
-
-  store.settings.apiBaseUrl = address;
-  store.settings.accessKey = $("accessKey").value.trim();
-  persist();
-  applySettings();
-  $("testBtn").disabled = true;
-  say("Mengetes sambungan… ⏳");
-  try {
-    const info = await checkServer();
-    say(`Tersambung! Siap dipakai 🎉 (yt-dlp ${info.yt_dlp})`);
-  } catch (error) {
-    say(`Sudah disimpan, tapi: ${error.message}`, true);
-  } finally {
-    $("testBtn").disabled = false;
-  }
-}
-
 function exportBackup() {
-  const { accessKey, ...settings } = store.settings; // kunci rahasia tidak ikut keluar
-  const data = { app: "SimpanAja", schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), settings, history: store.history };
+  const data = { app: "SimpanAja", schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), settings: store.settings, history: store.history };
   const today = new Date().toLocaleDateString("sv-SE"); // format YYYY-MM-DD
   const file = new File([JSON.stringify(data, null, 2)], `simpanaja-cadangan-${today}.json`, { type: "application/json" });
   const objectUrl = URL.createObjectURL(file);
@@ -1328,18 +1239,14 @@ async function importBackup(file) {
   if (data?.app !== "SimpanAja" || !data.settings || !Array.isArray(data.history)) return toast("Ini bukan file cadangan SimpanAja 🤔");
   if (!(data.schemaVersion <= SCHEMA_VERSION)) return toast("Cadangan ini dari versi yang lebih baru. Perbarui aplikasinya dulu ya 🙏");
 
-  const before = apiBase();
-  const { accessKey } = store.settings;
   const known = new Set(store.history.map((item) => item.id));
-  store.settings = { ...cleanSettings(data.settings), accessKey };
-  // Kunci milik server lama jangan sampai terkirim ke server lain.
-  if (apiBase() !== before) store.settings.accessKey = "";
+  store.settings = cleanSettings(data.settings);
   // Riwayat digabung, jadi tidak ada yang hilang.
   store.history = cleanHistory([...store.history, ...data.history.filter((item) => !known.has(item?.id))]);
   persist();
   applySettings();
   setChoice("quality", store.settings.defaultQuality);
-  fillServerForm();
+  $("name").value = store.settings.name;
   toast("Cadangan sudah dipulihkan 🎉");
 }
 
@@ -1356,7 +1263,6 @@ addEventListener("hashchange", () => { hideToast(); showView(); $("viewTitle").f
 $("profileBtn").onclick = () => goTo("pengaturan");
 $("themeBtn").onclick = () => changeSetting("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 systemDark.addEventListener("change", applySettings);
-document.querySelector("[data-open-server]").onclick = openServerSettings;
 
 // Beranda
 $("pasteBtn").onclick = () => pasteInto($("url"), toast);
@@ -1419,13 +1325,6 @@ $("view-pengaturan").addEventListener("change", (event) => {
   changeSetting(name, value);
   if (name === "defaultQuality") setChoice("quality", value);
 });
-$("serverForm").onsubmit = saveServer;
-$("showKeyBtn").onclick = () => {
-  const show = $("accessKey").type === "password";
-  $("accessKey").type = show ? "text" : "password";
-  $("showKeyBtn").textContent = show ? "🙈 Tutup" : "👀 Lihat";
-  $("showKeyBtn").setAttribute("aria-pressed", show);
-};
 $("exportBtn").onclick = exportBackup;
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = () => {
@@ -1441,6 +1340,9 @@ if (location.search) history.replaceState(null, "", location.pathname + location
 showView();
 setUrl(sharedLink || "");
 if (sharedLink) toast("Link sudah masuk 👍 Ketuk Simpan Video ya.");
+
+// Bangunkan server sejak aplikasi dibuka, supaya siap saat tombol Simpan ditekan.
+if (API_BASE_URL) checkServer().catch(() => {});
 
 // PWA
 if ("serviceWorker" in navigator) {
